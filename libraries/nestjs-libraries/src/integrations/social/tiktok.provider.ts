@@ -45,6 +45,14 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 10000;
   dto = TikTokDto;
   editor = 'normal' as const;
+  protected clientId() {
+    return process.env.TIKTOK_CLIENT_ID!;
+  }
+
+  protected clientSecret() {
+    return process.env.TIKTOK_CLIENT_SECRET!;
+  }
+
   maxLength() {
     return 2000;
   }
@@ -272,8 +280,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
   async refreshToken(refreshToken: string): Promise<AuthTokenDetails> {
     const value = {
-      client_key: process.env.TIKTOK_CLIENT_ID!,
-      client_secret: process.env.TIKTOK_CLIENT_SECRET!,
+      client_key: this.clientId(),
+      client_secret: this.clientSecret(),
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     };
@@ -321,13 +329,13 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     return {
       url:
         'https://www.tiktok.com/v2/auth/authorize/' +
-        `?client_key=${process.env.TIKTOK_CLIENT_ID}` +
+        `?client_key=${this.clientId()}` +
         `&redirect_uri=${encodeURIComponent(
           `${
             process?.env?.FRONTEND_URL?.indexOf('https') === -1
               ? 'https://redirectmeto.com/'
               : ''
-          }${process?.env?.FRONTEND_URL}/integrations/social/tiktok`
+          }${process?.env?.FRONTEND_URL}/integrations/social/${this.identifier}`
         )}` +
         `&state=${state}` +
         `&response_type=code` +
@@ -343,8 +351,8 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     refresh?: string;
   }) {
     const value = {
-      client_key: process.env.TIKTOK_CLIENT_ID!,
-      client_secret: process.env.TIKTOK_CLIENT_SECRET!,
+      client_key: this.clientId(),
+      client_secret: this.clientSecret(),
       code: params.code,
       grant_type: 'authorization_code',
       code_verifier: params.codeVerifier,
@@ -352,7 +360,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         process?.env?.FRONTEND_URL?.indexOf('https') === -1
           ? 'https://redirectmeto.com/'
           : ''
-      }${process?.env?.FRONTEND_URL}/integrations/social/tiktok`,
+      }${process?.env?.FRONTEND_URL}/integrations/social/${this.identifier}`,
     };
 
     const { access_token, refresh_token, scope } = await (

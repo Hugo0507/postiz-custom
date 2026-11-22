@@ -12,6 +12,12 @@ import { FacebookProvider } from '@gitroom/nestjs-libraries/integrations/social/
 import { InstagramProvider } from '@gitroom/nestjs-libraries/integrations/social/instagram.provider';
 import { YoutubeProvider } from '@gitroom/nestjs-libraries/integrations/social/youtube.provider';
 import { TiktokProvider } from '@gitroom/nestjs-libraries/integrations/social/tiktok.provider';
+import {
+  Tiktok2Provider,
+  Tiktok3Provider,
+  Tiktok4Provider,
+  Tiktok5Provider,
+} from '@gitroom/nestjs-libraries/integrations/social/tiktok.extra.provider';
 import { PinterestProvider } from '@gitroom/nestjs-libraries/integrations/social/pinterest.provider';
 import { DribbbleProvider } from '@gitroom/nestjs-libraries/integrations/social/dribbble.provider';
 import { LinkedinPageProvider } from '@gitroom/nestjs-libraries/integrations/social/linkedin.page.provider';
@@ -50,6 +56,22 @@ export const socialIntegrationList: Array<SocialAbstract & SocialProvider> = [
   new YoutubeProvider(),
   new GmbProvider(),
   new TiktokProvider(),
+  ...(process.env.TIKTOK_2_CLIENT_ID?.trim() &&
+  process.env.TIKTOK_2_CLIENT_SECRET?.trim()
+    ? [new Tiktok2Provider()]
+    : []),
+  ...(process.env.TIKTOK_3_CLIENT_ID?.trim() &&
+  process.env.TIKTOK_3_CLIENT_SECRET?.trim()
+    ? [new Tiktok3Provider()]
+    : []),
+  ...(process.env.TIKTOK_4_CLIENT_ID?.trim() &&
+  process.env.TIKTOK_4_CLIENT_SECRET?.trim()
+    ? [new Tiktok4Provider()]
+    : []),
+  ...(process.env.TIKTOK_5_CLIENT_ID?.trim() &&
+  process.env.TIKTOK_5_CLIENT_SECRET?.trim()
+    ? [new Tiktok5Provider()]
+    : []),
   new PinterestProvider(),
   new DribbbleProvider(),
   new DiscordProvider(),

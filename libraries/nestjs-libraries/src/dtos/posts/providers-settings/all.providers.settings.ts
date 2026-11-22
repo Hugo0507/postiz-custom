@@ -34,6 +34,10 @@ export type AllProvidersSettings =
   | ProviderExtension<'pinterest', PinterestSettingsDto>
   | ProviderExtension<'dribbble', DribbbleDto>
   | ProviderExtension<'tiktok', TikTokDto>
+  | ProviderExtension<'tiktok-2', TikTokDto>
+  | ProviderExtension<'tiktok-3', TikTokDto>
+  | ProviderExtension<'tiktok-4', TikTokDto>
+  | ProviderExtension<'tiktok-5', TikTokDto>
   | ProviderExtension<'discord', DiscordDto>
   | ProviderExtension<'slack', SlackDto>
   | ProviderExtension<'kick', KickDto>
@@ -73,6 +77,10 @@ export const allProviders = (setEmpty?: any) => {
     { value: PinterestSettingsDto, name: 'pinterest' },
     { value: DribbbleDto, name: 'dribbble' },
     { value: TikTokDto, name: 'tiktok' },
+    { value: TikTokDto, name: 'tiktok-2' },
+    { value: TikTokDto, name: 'tiktok-3' },
+    { value: TikTokDto, name: 'tiktok-4' },
+    { value: TikTokDto, name: 'tiktok-5' },
     { value: DiscordDto, name: 'discord' },
     { value: SlackDto, name: 'slack' },
     { value: KickDto, name: 'kick' },

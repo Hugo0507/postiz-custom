@@ -91,6 +91,22 @@ export const Providers = [
     component: TiktokProvider,
   },
   {
+    identifier: 'tiktok-2',
+    component: TiktokProvider,
+  },
+  {
+    identifier: 'tiktok-3',
+    component: TiktokProvider,
+  },
+  {
+    identifier: 'tiktok-4',
+    component: TiktokProvider,
+  },
+  {
+    identifier: 'tiktok-5',
+    component: TiktokProvider,
+  },
+  {
     identifier: 'pinterest',
     component: PinterestProvider,
   },

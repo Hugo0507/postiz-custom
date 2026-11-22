@@ -23,6 +23,10 @@ const allowedIntegrations = [
   'instagram-standalone',
   'linkedin-page',
   'tiktok',
+  'tiktok-2',
+  'tiktok-3',
+  'tiktok-4',
+  'tiktok-5',
   'youtube',
   'gmb',
   'pinterest',
@@ -87,6 +91,10 @@ export const PlatformAnalytics = () => {
         'gmb',
         'x',
         'tiktok',
+        'tiktok-2',
+        'tiktok-3',
+        'tiktok-4',
+        'tiktok-5',
       ].indexOf(currentIntegration.identifier) !== -1
     ) {
       arr.push({
@@ -106,6 +114,10 @@ export const PlatformAnalytics = () => {
         'gmb',
         'x',
         'tiktok',
+        'tiktok-2',
+        'tiktok-3',
+        'tiktok-4',
+        'tiktok-5',
       ].indexOf(currentIntegration.identifier) !== -1
     ) {
       arr.push({

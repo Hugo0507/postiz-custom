@@ -39,7 +39,7 @@ Registra en cada app la URI con el host público de Postiz:
 
 ## Imagen del contenedor
 
-Al hacer push a main o ejecutar manualmente «Build Custom Image», GitHub Actions construye Dockerfile.dev para linux/amd64 y publica en ghcr.io/<owner-en-minúsculas>/postiz-custom con las etiquetas v2.23.0-informes y sha-<7-caracteres-del-commit>.
+Al hacer push a main o ejecutar manualmente «Build Custom Image», GitHub Actions construye Dockerfile.dev para linux/amd64 y publica en ghcr.io/<owner-en-minúsculas>/postiz-custom con las etiquetas v2.23.0-informes.2 y sha-<7-caracteres-del-commit>.
 
 La etiqueta v2.23.0-multitiktok es la versión anterior, sin el informe de redes; sigue publicada y sirve para volver atrás.
 

@@ -1007,10 +1007,11 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     { since, until, utcOffset, daily }: ReportRange
   ): Promise<ReportData> {
     const base = `https://graph.facebook.com/v23.0/${id}`;
-    // Page insights are cut at midnight Pacific and stamped with the end of the
-    // day (07:00 or 08:00 UTC), so the window runs between the mornings after.
-    const window = `since=${dayjs(`${since}T09:00:00Z`).unix()}&until=${dayjs(
-      `${until}T09:00:00Z`
+    // Page insights are cut at midnight Pacific (07:00 or 08:00 UTC), and Meta
+    // moves both ends of the window forward to the next cut: an hour past it
+    // would skip the first day and take one more at the end.
+    const window = `since=${dayjs(`${since}T00:00:00Z`).unix()}&until=${dayjs(
+      `${until}T00:00:00Z`
     )
       .add(1, 'day')
       .unix()}`;

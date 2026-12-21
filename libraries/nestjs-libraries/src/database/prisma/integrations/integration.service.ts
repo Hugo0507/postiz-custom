@@ -9,6 +9,8 @@ import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import {
   AnalyticsData,
+  ReportData,
+  ReportRange,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration, Organization } from '@prisma/client';
@@ -405,6 +407,67 @@ export class IntegrationService {
     }
 
     return [];
+  }
+
+  // Unlike checkAnalytics this fails out loud: whoever stores the figures has to
+  // tell "nothing happened" from "the network did not answer".
+  async getReport(
+    org: Organization,
+    integration: string,
+    range: ReportRange,
+    forceRefresh = false
+  ): Promise<ReportData> {
+    const getIntegration = await this.getIntegrationById(org.id, integration);
+
+    if (!getIntegration || getIntegration.type !== 'social') {
+      throw new HttpException({ msg: 'Integration not found' }, 404);
+    }
+
+    const integrationProvider = this._integrationManager.getSocialIntegration(
+      getIntegration.providerIdentifier
+    );
+
+    if (!integrationProvider?.report) {
+      throw new HttpException({ msg: 'No report for this channel' }, 404);
+    }
+
+    if (
+      dayjs(getIntegration?.tokenExpiration).isBefore(dayjs()) ||
+      forceRefresh
+    ) {
+      const data = await this._refreshIntegrationService.refresh(
+        getIntegration
+      );
+      if (!data || !data.accessToken) {
+        throw new HttpException({ msg: 'Channel needs to be reconnected' }, 409);
+      }
+
+      getIntegration.token = data.accessToken;
+      if (integrationProvider.refreshWait) {
+        await timer(10000);
+      }
+    }
+
+    try {
+      return await integrationProvider.report(
+        getIntegration.internalId,
+        getIntegration.token,
+        range
+      );
+    } catch (e: any) {
+      if (e instanceof RefreshToken && !forceRefresh) {
+        return this.getReport(org, integration, range, true);
+      }
+      throw new HttpException(
+        {
+          msg:
+            e?.message ||
+            e?.details?.[0]?.json?.slice(0, 300) ||
+            'The network rejected the request',
+        },
+        502
+      );
+    }
   }
 
   customers(orgId: string) {

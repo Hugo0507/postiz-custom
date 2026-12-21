@@ -4,6 +4,8 @@ import {
   PendingCheckResponse,
   PostDetails,
   PostResponse,
+  ReportData,
+  ReportRange,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import dayjs from 'dayjs';
@@ -1105,6 +1107,96 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       console.error('Error fetching TikTok missing content:', err);
       return [];
     }
+  }
+
+  // TikTok has no figures per day or per account beyond the profile: what it
+  // gives is the lifetime count of every public video. They come in pages of
+  // 20, so a request reads some of them and hands back a cursor for the rest.
+  async report(
+    id: string,
+    accessToken: string,
+    { utcOffset, daily, cursor }: ReportRange
+  ): Promise<ReportData> {
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    };
+    const result: ReportData = { days: [], items: [] };
+
+    if (!cursor) {
+      const { data } = await (
+        await this.fetch(
+          'https://open.tiktokapis.com/v2/user/info/?fields=follower_count,username',
+          { headers }
+        )
+      ).json();
+      result.followers = data?.user?.follower_count;
+      result.url = data?.user?.username
+        ? `https://www.tiktok.com/@${data.user.username}`
+        : undefined;
+    }
+
+    if (!daily) {
+      return result;
+    }
+
+    let next = cursor;
+    for (let page = 0; page < 20; page++) {
+      // Plain fetch: this.fetch would spend its retries inside the same
+      // minute TikTok is asking to wait out.
+      const { data, error } = await (
+        await fetch(
+          'https://open.tiktokapis.com/v2/video/list/?fields=id,create_time,view_count,like_count,comment_count,share_count',
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              max_count: 20,
+              ...(next ? { cursor: Number(next) } : {}),
+            }),
+          }
+        )
+      ).json();
+
+      if (error?.code === 'rate_limit_exceeded') {
+        return { ...result, next, retryAfter: 60 };
+      }
+      if (error?.code === 'access_token_invalid') {
+        throw new RefreshToken(this.identifier, JSON.stringify(error), '{}');
+      }
+      if (error?.code && error.code !== 'ok') {
+        throw new BadBody(
+          this.identifier,
+          JSON.stringify(error),
+          '{}',
+          error.message
+        );
+      }
+
+      for (const video of data?.videos || []) {
+        result.items!.push({
+          id: String(video.id),
+          date: dayjs
+            .unix(video.create_time)
+            .add(utcOffset, 'minute')
+            .toISOString()
+            .slice(0, 10),
+          views: video.view_count || 0,
+          interactions:
+            (video.like_count || 0) +
+            (video.comment_count || 0) +
+            (video.share_count || 0),
+        });
+      }
+
+      if (!data?.has_more) {
+        return result;
+      }
+      next = String(data.cursor);
+      await timer(1000);
+    }
+
+    return { ...result, next };
   }
 
   async postAnalytics(

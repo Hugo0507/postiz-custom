@@ -39,7 +39,19 @@ Registra en cada app la URI con el host público de Postiz:
 
 ## Imagen del contenedor
 
-Al hacer push a main o ejecutar manualmente «Build Custom Image», GitHub Actions construye Dockerfile.dev para linux/amd64 y publica en ghcr.io/<owner-en-minúsculas>/postiz-custom con las etiquetas v2.23.0-multitiktok y sha-<7-caracteres-del-commit>.
+Al hacer push a main o ejecutar manualmente «Build Custom Image», GitHub Actions construye Dockerfile.dev para linux/amd64 y publica en ghcr.io/<owner-en-minúsculas>/postiz-custom con las etiquetas v2.23.0-informes y sha-<7-caracteres-del-commit>.
+
+La etiqueta v2.23.0-multitiktok es la versión anterior, sin el informe de redes; sigue publicada y sirve para volver atrás.
+
+## Informe de redes
+
+GET /public/v1/report/:integration?since=AAAA-MM-DD&until=AAAA-MM-DD devuelve las cifras de una cuenta leídas de su red: seguidores, enlace, alcance único del rango y, por día, visualizaciones, alcance, seguidores nuevos, interacciones y publicaciones. Solo lee. Parámetros opcionales:
+
+- utcOffset: minutos respecto a UTC en que empieza el día (Colombia: -300).
+- daily=false: solo seguidores, enlace y alcance del rango.
+- cursor: continúa una lectura que devolvió next.
+
+Cada red lo implementa en el método report de su proveedor (facebook, instagram, instagram-standalone, tiktok). TikTok no da cifras por día ni alcance: devuelve en items los totales de cada video, por páginas, y retryAfter cuando pide esperar.
 
 ## Reaplicar en una versión nueva
 

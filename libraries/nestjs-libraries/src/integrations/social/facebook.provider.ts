@@ -4,6 +4,9 @@ import {
   PendingCheckResponse,
   PostDetails,
   PostResponse,
+  ReportData,
+  ReportDay,
+  ReportRange,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -996,6 +999,109 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         })),
       })) || []
     );
+  }
+
+  async report(
+    id: string,
+    accessToken: string,
+    { since, until, utcOffset, daily }: ReportRange
+  ): Promise<ReportData> {
+    const base = `https://graph.facebook.com/v23.0/${id}`;
+    // Page insights are cut at midnight Pacific and stamped with the end of the
+    // day (07:00 or 08:00 UTC), so the window runs between the mornings after.
+    const window = `since=${dayjs(`${since}T09:00:00Z`).unix()}&until=${dayjs(
+      `${until}T09:00:00Z`
+    )
+      .add(1, 'day')
+      .unix()}`;
+
+    const profile = await (
+      await this.fetch(
+        `${base}?fields=followers_count,link&access_token=${accessToken}`
+      )
+    ).json();
+
+    const { data: unique } = await (
+      await this.fetch(
+        `${base}/insights?metric=page_total_media_view_unique&period=total_over_range&${window}&access_token=${accessToken}`
+      )
+    ).json();
+
+    const result: ReportData = {
+      followers: profile?.followers_count,
+      url: profile?.link,
+      reach: unique?.[0]?.values?.[0]?.value,
+      days: [],
+    };
+
+    if (!daily) {
+      return result;
+    }
+
+    const days: Record<string, ReportDay> = {};
+    for (
+      let day = dayjs(`${since}T00:00:00Z`);
+      day.toISOString().slice(0, 10) <= until;
+      day = day.add(1, 'day')
+    ) {
+      const date = day.toISOString().slice(0, 10);
+      days[date] = { date, posts: 0 };
+    }
+
+    const { data: insights } = await (
+      await this.fetch(
+        `${base}/insights?metric=page_total_media_view_unique,page_media_view,page_post_engagements,page_daily_follows&period=day&${window}&access_token=${accessToken}`
+      )
+    ).json();
+
+    const fields: Record<string, 'reach' | 'views' | 'interactions' | 'newFollowers'> = {
+      page_total_media_view_unique: 'reach',
+      page_media_view: 'views',
+      page_post_engagements: 'interactions',
+      page_daily_follows: 'newFollowers',
+    };
+
+    for (const metric of insights || []) {
+      for (const { value, end_time } of metric.values || []) {
+        const date = dayjs(end_time)
+          .subtract(1, 'day')
+          .toISOString()
+          .slice(0, 10);
+        if (days[date] && fields[metric.name]) {
+          days[date][fields[metric.name]] =
+            value && typeof value === 'object'
+              ? Object.values(value as Record<string, number>).reduce(
+                  (sum, v) => sum + (Number(v) || 0),
+                  0
+                )
+              : Number(value) || 0;
+        }
+      }
+    }
+
+    const start = dayjs(`${since}T00:00:00Z`).subtract(utcOffset, 'minute');
+    const end = dayjs(`${until}T00:00:00Z`)
+      .add(1, 'day')
+      .subtract(utcOffset, 'minute');
+    let url:
+      | string
+      | undefined = `${base}/published_posts?fields=id,created_time&limit=100&since=${start.unix()}&until=${end.unix()}&access_token=${accessToken}`;
+    while (url) {
+      const page: any = await (await this.fetch(url)).json();
+      for (const post of page?.data || []) {
+        const date = dayjs(post.created_time)
+          .add(utcOffset, 'minute')
+          .toISOString()
+          .slice(0, 10);
+        if (days[date]) {
+          days[date].posts = (days[date].posts || 0) + 1;
+        }
+      }
+      url = page?.data?.length ? page?.paging?.next : undefined;
+    }
+
+    result.days = Object.values(days);
+    return result;
   }
 
   async postAnalytics(

@@ -2,6 +2,7 @@ import {
   AuthTokenDetails,
   PostDetails,
   PostResponse,
+  ReportRange,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -251,6 +252,15 @@ export class InstagramStandaloneProvider
       id,
       accessToken,
       date,
+      'graph.instagram.com'
+    );
+  }
+
+  async report(id: string, accessToken: string, range: ReportRange) {
+    return instagramProvider.report(
+      id,
+      accessToken,
+      range,
       'graph.instagram.com'
     );
   }

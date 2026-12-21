@@ -26,6 +26,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
+import { GetReportDto } from '@gitroom/nestjs-libraries/dtos/analytics/get.report.dto';
 import { ChangePostStatusDto } from '@gitroom/nestjs-libraries/dtos/posts/change.post.status.dto';
 import {
   AuthorizationActions,
@@ -502,6 +503,22 @@ export class PublicIntegrationsController {
   ) {
     Sentry.metrics.count('public_api-request', 1);
     return this._integrationService.checkAnalytics(org, integration, date);
+  }
+
+  @Get('/report/:integration')
+  async getReport(
+    @GetOrgFromRequest() org: Organization,
+    @Param('integration') integration: string,
+    @Query() query: GetReportDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._integrationService.getReport(org, integration, {
+      since: query.since,
+      until: query.until,
+      cursor: query.cursor,
+      utcOffset: +(query.utcOffset || 0),
+      daily: query.daily !== 'false',
+    });
   }
 
   @Get('/analytics/post/:postId')

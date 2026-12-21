@@ -32,7 +32,7 @@ jobs:
           SHORT_SHA="$(echo "$VERSION" | cut -c1-7)"
           docker buildx build --platform linux/amd64 \
             -f Dockerfile.dev \
-            --build-arg NEXT_PUBLIC_VERSION=v2.23.0-multitiktok \
-            -t "ghcr.io/$OWNER/postiz-custom:v2.23.0-multitiktok" \
+            --build-arg NEXT_PUBLIC_VERSION=v2.23.0-informes \
+            -t "ghcr.io/$OWNER/postiz-custom:v2.23.0-informes" \
             -t "ghcr.io/$OWNER/postiz-custom:sha-$SHORT_SHA" \
             --provenance=false --sbom=false --push .

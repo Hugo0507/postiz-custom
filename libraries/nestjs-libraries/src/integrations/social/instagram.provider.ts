@@ -4,6 +4,9 @@ import {
   PendingCheckResponse,
   PostDetails,
   PostResponse,
+  ReportData,
+  ReportDay,
+  ReportRange,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -11,6 +14,7 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import dayjs from 'dayjs';
 import {
   BadBody,
+  RefreshToken,
   SocialAbstract,
   ValidityMedia,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
@@ -1123,6 +1127,130 @@ export class InstagramProvider
     );
 
     return analytics;
+  }
+
+  async report(
+    id: string,
+    token: string,
+    { since, until, utcOffset, daily }: ReportRange,
+    type = 'graph.facebook.com'
+  ): Promise<ReportData> {
+    const [accessToken] = token.split('___');
+    const base = `https://${type}/v21.0/${id}`;
+    const midnight = (date: string) =>
+      dayjs(`${date}T00:00:00Z`).subtract(utcOffset, 'minute');
+    const totals = async (metric: string, from: string, to: string) => {
+      const { data } = await (
+        await this.fetch(
+          `${base}/insights?metric=${metric}&metric_type=total_value&period=day&since=${midnight(
+            from
+          ).unix()}&until=${midnight(to)
+            .add(1, 'day')
+            .unix()}&access_token=${accessToken}`
+        )
+      ).json();
+      return (data || []).reduce(
+        (all: Record<string, number>, current: any) => ({
+          ...all,
+          [current.name]: current?.total_value?.value,
+        }),
+        {}
+      );
+    };
+
+    const profile = await (
+      await this.fetch(
+        `${base}?fields=followers_count,username&access_token=${accessToken}`
+      )
+    ).json();
+
+    const result: ReportData = {
+      followers: profile?.followers_count,
+      url: profile?.username
+        ? `https://www.instagram.com/${profile.username}`
+        : undefined,
+      days: [],
+    };
+
+    // Instagram answers for at most 30 days in one request.
+    if (dayjs(until).diff(dayjs(since), 'day') < 30) {
+      result.reach = (await totals('reach', since, until)).reach;
+    }
+
+    if (!daily) {
+      return result;
+    }
+
+    const days: Record<string, ReportDay> = {};
+    for (
+      let day = dayjs(`${since}T00:00:00Z`);
+      day.toISOString().slice(0, 10) <= until;
+      day = day.add(1, 'day')
+    ) {
+      const date = day.toISOString().slice(0, 10);
+      const value = await totals('views,reach,total_interactions', date, date);
+      days[date] = {
+        date,
+        views: value.views,
+        reach: value.reach,
+        interactions: value.total_interactions,
+        posts: 0,
+      };
+    }
+
+    // New followers only exist for the last 30 days, and not at all for
+    // accounts under 100 followers: the rest of the report is still good.
+    try {
+      const oldest = dayjs().subtract(29, 'day').unix();
+      const { data } = await (
+        await this.fetch(
+          `${base}/insights?metric=follower_count&period=day&since=${Math.max(
+            dayjs(`${since}T09:00:00Z`).unix(),
+            oldest
+          )}&until=${Math.min(
+            dayjs(`${until}T09:00:00Z`).add(1, 'day').unix(),
+            dayjs().unix()
+          )}&access_token=${accessToken}`
+        )
+      ).json();
+      for (const { value, end_time } of data?.[0]?.values || []) {
+        const date = dayjs(end_time)
+          .subtract(1, 'day')
+          .toISOString()
+          .slice(0, 10);
+        if (days[date]) {
+          days[date].newFollowers = value;
+        }
+      }
+    } catch (err) {
+      if (err instanceof RefreshToken) {
+        throw err;
+      }
+    }
+
+    let url:
+      | string
+      | undefined = `${base}/media?fields=id,timestamp&limit=100&since=${midnight(
+      since
+    ).unix()}&until=${midnight(until)
+      .add(1, 'day')
+      .unix()}&access_token=${accessToken}`;
+    while (url) {
+      const page: any = await (await this.fetch(url)).json();
+      for (const media of page?.data || []) {
+        const date = dayjs(media.timestamp)
+          .add(utcOffset, 'minute')
+          .toISOString()
+          .slice(0, 10);
+        if (days[date]) {
+          days[date].posts = (days[date].posts || 0) + 1;
+        }
+      }
+      url = page?.data?.length ? page?.paging?.next : undefined;
+    }
+
+    result.days = Object.values(days);
+    return result;
   }
 
   music(accessToken: string, data: { q: string }) {

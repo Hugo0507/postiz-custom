@@ -34,6 +34,11 @@ export interface IAuthenticator {
     postId: string,
     fromDate: number,
   ): Promise<AnalyticsData[]>;
+  report?(
+    id: string,
+    accessToken: string,
+    range: ReportRange
+  ): Promise<ReportData>;
   changeNickname?(
     id: string,
     accessToken: string,
@@ -56,6 +61,41 @@ export interface AnalyticsData {
   percentageChange: number;
 }
 
+
+// Calendar days, both included. `utcOffset` is in minutes and says where a day
+// begins for the networks that let the caller choose.
+export interface ReportRange {
+  since: string;
+  until: string;
+  utcOffset: number;
+  daily: boolean;
+  cursor?: string;
+}
+
+export interface ReportDay {
+  date: string;
+  views?: number;
+  reach?: number;
+  newFollowers?: number;
+  interactions?: number;
+  posts?: number;
+}
+
+export interface ReportData {
+  followers?: number;
+  url?: string;
+  // People reached over the whole range. Not the sum of the days, which would
+  // count the same person once per day.
+  reach?: number;
+  days: ReportDay[];
+  // For networks that only count per post: lifetime totals of each one.
+  items?: { id: string; date: string; views: number; interactions: number }[];
+  // `next` is present when there is more to read. `retryAfter` (seconds) means
+  // the network asked to slow down: wait, then ask again with the same `next`,
+  // or with none when it is missing.
+  next?: string;
+  retryAfter?: number;
+}
 
 export type GenerateAuthUrlResponse = {
   url: string;
